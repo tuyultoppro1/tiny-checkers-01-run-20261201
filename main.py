@@ -11,10 +11,9 @@ for q in range(32):
   j.append(a*4+b//2 if 0<=a<8 and 0<=b<8 else -1)
  S.append(tuple(s));J.append(tuple(j))
 L={'b':1,'B':2,'w':-1,'W':-2}
-N=[0];BUD=6000;TT={}
+N=[0];BUD=16000;TT={}
 class A(Exception):pass
 def nm(q):return F[(q%4)*2+q//4%2]+str(q//4+1)
-def sq(n):return (ord(n[1])-49)*4+(ord(n[0])-97)//2
 def fq(q):return (q%4)*2+q//4%2
 def parse(p):return [L.get(c,0) for c in p.split()[0]]
 def jn(q,p,path,caps,b,out):
@@ -42,17 +41,21 @@ def gen(b,sd):
     if t>=0 and b[t]==0:mv.append(((q,t),()))
  return mv
 def ev(b):
- s=0
+ s=0;m=0
  for q,p in enumerate(b):
   if p:
-   v=100 if p*p==1 else 165
+   f=fq(q);v=100 if p*p==1 else 175
    if p*p==1:
     v+=(q//4)*6 if p>0 else (7-q//4)*6
-    f=fq(q)
     if 2<=f<=5:v+=4
     if (p>0 and q//4==0) or (p<0 and q//4==7):v+=5
+   elif 2<=f<=5:v+=6
    s+=v if p>0 else -v
- return s
+   for d in range(4):
+    if p*p==1 and d//2!=(p<0):continue
+    t=S[q][d]
+    if t>=0 and b[t]==0:m+=1 if p>0 else -1
+ return s+3*m
 def apply(b,mv):
  c=b[:];p=c[mv[0][0]];c[mv[0][0]]=0
  for s in mv[1]:c[s]=0
@@ -62,31 +65,27 @@ def apply(b,mv):
 def srch(b,sd,d,a,be,pl):
  N[0]+=1
  if N[0]>BUD:raise A
+ k=(tuple(b),sd);e=TT.get(k)
+ if e and e[0]>=d:
+  if e[2]==0:return e[1]
+  if e[2]==1 and e[1]>=be:return e[1]
+  if e[2]==2 and e[1]<=a:return e[1]
  mv=gen(b,sd)
  if not mv:return -9999+pl
  if d<=0 and not mv[0][1]:return sd*ev(b)
- k=(tuple(b),sd);tm=TT.get(k)
+ tm=e[3] if e else None
  if tm and tm in mv:mv.remove(tm);mv.insert(0,tm)
  elif mv[0][1]:mv.sort(key=lambda m:-len(m[1]))
- best=-10**9;bm=mv[0]
+ ao=a;best=-10**9;bm=mv[0]
  for m in mv:
   s=-srch(apply(b,m),-sd,d-1,-be,-a,pl+1)
   if s>best:best=s;bm=m
   if best>a:a=best
   if a>=be:break
- TT[k]=bm
+ if abs(best)<9000:TT[k]=(d,best,0 if ao<best<be else 1 if best>=be else 2,bm)
  return best
-def caps_of(path):
- cs=[]
- for a,c in zip(path,path[1:]):
-  for d in range(4):
-   if J[a][d]==c:cs.append(S[a][d])
- return tuple(cs)
-def think(b,sd,legal):
- rms=[]
- for s in legal:
-  path=tuple(sq(s[i:i+2]) for i in range(0,len(s),2))
-  rms.append((path,caps_of(path)))
+def think(b,sd):
+ rms=gen(b,sd)
  if len(rms)==1:return rms[0]
  N[0]=0
  if len(TT)>30000:TT.clear()
@@ -113,8 +112,9 @@ def main():
   while g.get("status")=="your_move":
    b=parse(g["position"]);sd=1 if g["position"].split()[1]=="b" else -1
    legal=g["legal_moves"]
-   m=think(b,sd,legal)
+   m=think(b,sd)
    mv="".join(nm(q) for q in m[0])
+   if mv not in legal:mv=legal[0]
    g=post("/move",{"game":g["game"],"move":mv})
    if g.get("status")=="error":
     for s in legal:
